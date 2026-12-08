@@ -4,7 +4,7 @@ import {
   Activity, Mail, Lock, User, Phone,
   ArrowRight, UserRound,
   CheckCircle, AlertCircle,
-  BookOpen,
+  BookOpen, Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -146,7 +146,7 @@ function RegisterPage() {
                   id="reg-name"
                   type="text"
                   className="form-control"
-                  placeholder={role === 'doctor' ? 'Dr. First Last' : 'First Last'}
+                  placeholder="First Last"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required

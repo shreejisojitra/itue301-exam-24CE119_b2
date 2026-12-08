@@ -1,76 +1,135 @@
-// AppointmentCard is a PRESENTATIONAL component.
-// It only displays data passed via props and calls onCancel when the user clicks Cancel.
-// It NEVER fetches data or calls the API itself.
+// AppointmentCard – presentational component.
+// Displays one appointment; calls onCancel when the user clicks Cancel.
+// Never fetches data or calls the API itself.
 
-// Colour map for status pill badges
-// Each status key maps to a CSS class defined in index.css
-const STATUS_COLOURS = {
-  'booked':          'badge-blue',
-  'checked-in':      'badge-teal',
-  'in-consultation': 'badge-orange',
-  'completed':       'badge-green',
-  'cancelled':       'badge-grey',
+import { Calendar, Clock, Stethoscope, IndianRupee, Video, User, XCircle, CheckCircle } from 'lucide-react';
+
+// Status → badge CSS class
+const STATUS_BADGE = {
+  'booked':          'badge-booked',
+  'checked-in':      'badge-checkedin',
+  'in-consultation': 'badge-inconsultation',
+  'completed':       'badge-completed',
+  'cancelled':       'badge-cancelled',
 };
 
-// Helper: format an ISO date string as DD/MM/YYYY
+// Status → human-readable label
+const STATUS_LABEL = {
+  'booked':          'Booked',
+  'checked-in':      'Checked In',
+  'in-consultation': 'In Consultation',
+  'completed':       'Completed',
+  'cancelled':       'Cancelled',
+};
+
+// Status → step index (for the progress dots)
+const STATUS_STEP = {
+  'booked': 0,
+  'checked-in': 1,
+  'in-consultation': 2,
+  'completed': 3,
+  'cancelled': -1,
+};
+
+const STATUS_FLOW = ['booked', 'checked-in', 'in-consultation', 'completed'];
+
 function formatDate(dateStr) {
-  if (!dateStr) return '';
+  if (!dateStr) return '—';
   const d = new Date(dateStr);
-  // padStart ensures single-digit days/months get a leading zero
-  const day   = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0'); // months are 0-indexed
-  const year  = d.getFullYear();
-  return `${day}/${month}/${year}`;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-function AppointmentCard({
-  appointmentNo,
-  doctorName,
-  date,
-  timeSlot,
-  visitType,
-  status,
-  fee,
-  onCancel,
-}) {
-  // Look up the badge CSS class for this appointment's status
-  const badgeClass = STATUS_COLOURS[status] || 'badge-grey';
+function AppointmentCard({ appointmentNo, doctorName, date, timeSlot, visitType, status, fee, onCancel }) {
+  const badgeClass = STATUS_BADGE[status] || 'badge-grey';
+  const badgeLabel = STATUS_LABEL[status] || status;
+  const currentStep = STATUS_STEP[status] ?? -1;
+  const isCancelled = status === 'cancelled';
 
   return (
-    <div className="appointment-card">
-      {/* Top row: appointment number + status badge */}
-      <div className="card-header">
-        <span className="appt-no">#{appointmentNo}</span>
+    <div className="appt-card">
+      {/* Header row */}
+      <div className="appt-card-header">
+        <span className="appt-card-id">#{appointmentNo}</span>
+        <div className="appt-card-badges">
+          {/* Visit type tag */}
+          {visitType === 'video' ? (
+            <span className="visit-tag visit-tag-video">
+              <Video size={10} />
+              Video
+            </span>
+          ) : (
+            <span className="visit-tag visit-tag-inperson">
+              <User size={10} />
+              In-Person
+            </span>
+          )}
+          {/* Status badge */}
+          <span className={`status-badge ${badgeClass}`}>
+            {badgeLabel}
+          </span>
+        </div>
+      </div>
 
-        {/* Coloured pill showing current status */}
-        <span className={`status-badge ${badgeClass}`}>
-          {status}
-        </span>
+      {/* Body */}
+      <div className="appt-card-body">
+        {/* Doctor */}
+        <div className="appt-detail-row">
+          <Stethoscope size={14} className="detail-icon" />
+          <span className="appt-detail-label">Doctor</span>
+          <span className="appt-detail-value">{doctorName}</span>
+        </div>
 
-        {/* VIDEO tag – shown ONLY when visitType is 'video' */}
-        {visitType === 'video' && (
-          <span className="video-tag">VIDEO</span>
+        {/* Date */}
+        <div className="appt-detail-row">
+          <Calendar size={14} className="detail-icon" />
+          <span className="appt-detail-label">Date</span>
+          <span className="appt-detail-value">{formatDate(date)}</span>
+        </div>
+
+        {/* Time */}
+        <div className="appt-detail-row">
+          <Clock size={14} className="detail-icon" />
+          <span className="appt-detail-label">Time</span>
+          <span className="appt-detail-value">{timeSlot}</span>
+        </div>
+
+        {/* Fee */}
+        <div className="appt-detail-row">
+          <IndianRupee size={14} className="detail-icon" />
+          <span className="appt-detail-label">Fee</span>
+          <span className="appt-detail-value appt-fee">₹{fee}</span>
+        </div>
+
+        {/* Progress dots – skip for cancelled */}
+        {!isCancelled && (
+          <div className="status-flow" style={{ marginTop: '0.75rem' }}>
+            {STATUS_FLOW.map((s, i) => (
+              <span
+                key={s}
+                className={`status-flow-step${i < currentStep ? ' done' : ''}${i === currentStep ? ' current' : ''}`}
+                title={STATUS_LABEL[s]}
+              />
+            ))}
+          </div>
         )}
       </div>
 
-      {/* Appointment details */}
-      <div className="card-body">
-        <p><strong>Doctor:</strong> {doctorName}</p>
-        <p><strong>Date:</strong> {formatDate(date)}</p>
-        <p><strong>Time:</strong> {timeSlot}</p>
-        <p><strong>Visit Type:</strong> {visitType}</p>
-        <p><strong>Fee:</strong> ₹{fee}</p>
-      </div>
-
-      {/* Cancel button – shown ONLY when status is 'booked' */}
+      {/* Footer */}
       {status === 'booked' && (
-        <div className="card-footer">
-          <button
-            className="btn-cancel"
-            onClick={() => onCancel(appointmentNo)}
-          >
+        <div className="appt-card-footer">
+          <button className="btn-danger" onClick={() => onCancel(appointmentNo)}>
+            <XCircle size={14} />
             Cancel Appointment
           </button>
+        </div>
+      )}
+
+      {status === 'completed' && (
+        <div className="appt-card-footer">
+          <span className="appt-completed-badge">
+            <CheckCircle size={14} />
+            Visit Completed
+          </span>
         </div>
       )}
     </div>

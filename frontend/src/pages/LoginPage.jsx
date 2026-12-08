@@ -1,30 +1,34 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import {
+  Activity, Mail, Lock, ArrowRight,
+  Calendar, Shield, Clock, CheckCircle,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-// LoginPage – the first page a user sees at route "/"
-// For Task 1, we simulate a login with hardcoded credentials so we can
-// test routing and AuthContext without a real backend.
-// In Task 2/3, the form will POST to /api/v1/auth/login.
+const API = import.meta.env.VITE_API_URL;
 
 function LoginPage() {
   const { login, token } = useAuth();
-  const navigate = useNavigate();
+  const navigate  = useNavigate();
+  const location  = useLocation();
 
-  // Controlled form state
-  const [email, setEmail]       = useState('');
+  // Show a success banner if redirected here after registration
+  const justRegistered = new URLSearchParams(location.search).get('registered') === '1';
+
+  const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError]       = useState('');
-  const [loading, setLoading]   = useState(false);
+  const [error,    setError]    = useState('');
+  const [loading,  setLoading]  = useState(false);
 
-  // If already logged in, skip the login page
+  // Already logged-in – redirect immediately
   if (token) {
     navigate('/my-appointments');
     return null;
   }
 
   async function handleSubmit(e) {
-    e.preventDefault();   // prevent browser from refreshing the page
+    e.preventDefault();
     setError('');
     setLoading(true);
 
@@ -34,32 +38,20 @@ function LoginPage() {
       // Replace this block with a real fetch() call in Task 2/3.
       // -----------------------------------------------------------------
       const demoAccounts = [
-        { email: 'patient@demo.com', password: 'pass123', role: 'patient',
-          name: 'Demo Patient', _id: 'p1' },
-        { email: 'doctor@demo.com',  password: 'pass123', role: 'doctor',
-          name: 'Dr. Demo',    _id: 'd1' },
+        { email: 'patient@demo.com', password: 'pass123', role: 'patient', name: 'Demo Patient', _id: 'p1' },
+        { email: 'doctor@demo.com',  password: 'pass123', role: 'doctor',  name: 'Dr. Demo',    _id: 'd1' },
       ];
 
       const found = demoAccounts.find(
         (a) => a.email === email && a.password === password
       );
 
-      if (!found) {
-        throw new Error('Invalid email or password');
-      }
+      if (!found) throw new Error('Invalid email or password. Please try again.');
 
-      // Simulate a JWT token string
       const fakeToken = `demo-token-${found.role}-${Date.now()}`;
-
-      // Store auth state via AuthContext
       login({ name: found.name, _id: found._id }, fakeToken, found.role);
 
-      // Redirect based on role
-      if (found.role === 'doctor') {
-        navigate('/doctor');
-      } else {
-        navigate('/my-appointments');
-      }
+      navigate(found.role === 'doctor' ? '/doctor' : '/my-appointments');
       // -----------------------------------------------------------------
     } catch (err) {
       setError(err.message);
@@ -69,55 +61,147 @@ function LoginPage() {
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        {/* Header */}
-        <div className="auth-header">
-          <h1>🏥 MediSlot</h1>
-          <p>Clinic Appointment Booking System</p>
+    <div className="login-layout">
+
+      {/* ── Left hero panel ── */}
+      <div className="login-hero">
+        <div className="login-hero-logo">
+          <div className="login-hero-logo-icon">
+            <Activity size={24} color="#fff" strokeWidth={2.5} />
+          </div>
+          <span>MediSlot</span>
         </div>
 
-        {/* Login form */}
-        <form onSubmit={handleSubmit} className="auth-form">
-          <h2>Sign In</h2>
+        <h2>Your health,<br />our priority.</h2>
+        <p>
+          Book appointments with trusted specialists, track your visit status
+          in real time, and manage your healthcare — all in one place.
+        </p>
 
-          {/* Show error message if login fails */}
-          {error && <div className="alert alert-error">{error}</div>}
+        <div className="login-hero-features">
+          <div className="hero-feature">
+            <div className="hero-feature-icon"><Calendar size={16} /></div>
+            Instant appointment scheduling
+          </div>
+          <div className="hero-feature">
+            <div className="hero-feature-icon"><Clock size={16} /></div>
+            Real-time queue tracking
+          </div>
+          <div className="hero-feature">
+            <div className="hero-feature-icon"><Shield size={16} /></div>
+            Secure & private health records
+          </div>
+          <div className="hero-feature">
+            <div className="hero-feature-icon"><CheckCircle size={16} /></div>
+            Video &amp; in-person consultations
+          </div>
+        </div>
+      </div>
 
-          <div className="form-group">
-            <label htmlFor="email">Email Address</label>
-            <input
-              id="email"
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+      {/* ── Right form panel ── */}
+      <div className="login-panel">
+        <div className="login-form-container">
+
+          <div className="login-form-header">
+            <h1>Welcome back</h1>
+            <p>Sign in to access your appointments and health records.</p>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+          {/* Success banner if arriving from registration */}
+          {justRegistered && (
+            <div className="alert alert-success">
+              <CheckCircle size={15} style={{ flexShrink: 0 }} />
+              Account created! Sign in to continue.
+            </div>
+          )}
+
+          {error && (
+            <div className="alert alert-error">
+              <Shield size={15} style={{ flexShrink: 0 }} />
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            {/* Email */}
+            <div className="form-group">
+              <label className="form-label" htmlFor="email">Email Address</label>
+              <div className="form-control-icon">
+                <Mail size={15} className="input-icon" />
+                <input
+                  id="email"
+                  type="email"
+                  className="form-control"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div className="form-group">
+              <label className="form-label" htmlFor="password">Password</label>
+              <div className="form-control-icon">
+                <Lock size={15} className="input-icon" />
+                <input
+                  id="password"
+                  type="password"
+                  className="form-control"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn-primary-navy"
+              disabled={loading}
+              style={{ marginTop: '0.5rem' }}
+            >
+              {loading ? (
+                <>
+                  <span className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
+                  Signing in…
+                </>
+              ) : (
+                <>
+                  Sign In
+                  <ArrowRight size={16} />
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Demo credentials */}
+          <div className="demo-credentials">
+            <h4>Demo Credentials</h4>
+            <div className="demo-credential-item">
+              <span className="demo-credential-role demo-role-patient">
+                Patient
+              </span>
+              <span className="demo-credential-text">patient@demo.com / pass123</span>
+            </div>
+            <div className="demo-credential-item">
+              <span className="demo-credential-role demo-role-doctor">
+                Doctor
+              </span>
+              <span className="demo-credential-text">doctor@demo.com / pass123</span>
+            </div>
           </div>
 
-          <button type="submit" className="btn-primary" disabled={loading}>
-            {loading ? 'Signing in…' : 'Sign In'}
-          </button>
-        </form>
+          {/* Register link */}
+          <div className="register-signin-link">
+            New to MediSlot?{' '}
+            <Link to="/register">Create an account</Link>
+          </div>
 
-        {/* Demo credentials hint */}
-        <div className="demo-hint">
-          <p><strong>Demo credentials:</strong></p>
-          <p>Patient → patient@demo.com / pass123</p>
-          <p>Doctor  → doctor@demo.com  / pass123</p>
         </div>
       </div>
     </div>

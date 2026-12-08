@@ -1,19 +1,28 @@
 const express = require('express');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
+const Doctor  = require('../models/Doctor'); // used in login to find doctorProfileId
 
 const router = express.Router();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/v1/auth/register
-// Public – registers a new patient account.
-// Role is ALWAYS 'patient' regardless of what the client sends.
+// Public – registers a new patient OR doctor account.
+//
+// For role='doctor', two extra fields are required:
+//   specialization  – e.g. "Cardiology"
+//   consultationFee – number between 100 and 5000
+//
+// When role='doctor':
+//   1. User document is created with role='doctor'
+//   2. Doctor document is created linked to that User via userId
+//   3. The doctor immediately appears in GET /api/v1/doctors
 // ─────────────────────────────────────────────────────────────────────────────
 router.post('/register', async (req, res, next) => {
   try {
     const { name, email, password, phone } = req.body;
 
-    // Basic presence check before hitting the database
+    // Basic presence check
     if (!name || !email || !password || !phone) {
       return res.status(400).json({
         success: false,
@@ -21,18 +30,20 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    // Create the user – role is hardcoded to 'patient' (exam requirement).
-    // The password is hashed automatically by the User pre-save hook.
-    const user = await User.create({ name, email, password, phone, role: 'patient' });
+    // Registration ALWAYS creates a patient account.
+    // Doctors and admins are created only via seed.js or admin panel.
+    // This prevents privilege escalation through the public registration endpoint.
+    const userRole = 'patient';
 
-    // Never return the password hash – select only safe fields
+    // Create the User document (password hashed by pre-save hook)
+    const user = await User.create({ name, email, password, phone, role: userRole });
+
     res.status(201).json({
       success: true,
       message: 'Registration successful.',
       user: { _id: user._id, name: user.name, email: user.email, role: user.role },
     });
   } catch (err) {
-    // Pass to global error handler (handles duplicate email → 409, etc.)
     next(err);
   }
 });
@@ -40,54 +51,54 @@ router.post('/register', async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/v1/auth/login
 // Public – verifies credentials and returns a signed JWT.
-// JWT payload contains { id, role } and expires in 1 hour.
+// JWT payload: { id, role, doctorProfileId? }
 // ─────────────────────────────────────────────────────────────────────────────
 router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
     if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email and password are required.',
-      });
+      return res.status(400).json({ success: false, message: 'Email and password are required.' });
     }
 
-    // Find the user AND include the password field (normally excluded by select:false)
     const user = await User.findOne({ email }).select('+password');
 
     if (!user) {
-      // Use a generic message to avoid revealing whether the email exists
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password.',
-      });
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
-    // Compare the plain-text password with the stored hash
     const isMatch = await user.comparePassword(password);
 
     if (!isMatch) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password.',
-      });
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
-    // Sign a JWT containing the user id and role
-    // The frontend stores this token and sends it in the Authorization header
+    // For doctor users, also fetch their Doctor profile _id so the
+    // frontend / backend can match appointments to the right Doctor document.
+    let doctorProfileId = null;
+    if (user.role === 'doctor') {
+      const doctorDoc = await Doctor.findOne({ userId: user._id }).select('_id');
+      if (doctorDoc) doctorProfileId = doctorDoc._id;
+    }
+
+    // JWT payload includes doctorProfileId (null for patients)
     const token = jwt.sign(
-      { id: user._id, role: user.role },
+      { id: user._id, role: user.role, doctorProfileId },
       process.env.JWT_SECRET,
-      { expiresIn: '1h' }  // token expires after 1 hour (exam requirement)
+      { expiresIn: '1h' }
     );
 
     res.status(200).json({
       success: true,
       message: 'Login successful.',
       token,
-      // Return user info so the frontend can store name and role in AuthContext
-      user: { _id: user._id, name: user.name, email: user.email, role: user.role },
+      user: {
+        _id:             user._id,
+        name:            user.name,
+        email:           user.email,
+        role:            user.role,
+        doctorProfileId, // frontend stores this so DoctorPanel can filter by it
+      },
     });
   } catch (err) {
     next(err);

@@ -1,26 +1,25 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense, lazy } from 'react';
-import { Activity } from 'lucide-react';
 
-import { AuthProvider } from './context/AuthContext';
-import ProtectedRoute   from './components/ProtectedRoute';
-import NavBar           from './components/NavBar';
+import { AuthProvider }  from './context/AuthContext';
+import ProtectedRoute    from './components/ProtectedRoute';
+import NavBar            from './components/NavBar';
 
-// Eager imports for the main pages
+// Eager imports – used by most visitors on first load
 import LoginPage           from './pages/LoginPage';
 import RegisterPage        from './pages/RegisterPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage  from './pages/MyAppointmentsPage';
 
-// Lazy import for DoctorPanel – separate JS chunk, downloaded on first visit to /doctor
-const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
+// Lazy imports – separate JS chunks, downloaded only when first visited
+const DoctorPanel    = lazy(() => import('./pages/DoctorPanel'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
-// Loading fallback shown while the DoctorPanel chunk downloads
-function LazyFallback() {
+function LazyFallback({ label = 'Loading…' }) {
   return (
     <div className="lazy-fallback">
       <span className="spinner" />
-      <span>Loading doctor tools…</span>
+      <span>{label}</span>
     </div>
   );
 }
@@ -29,49 +28,59 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        {/* Sticky top navigation */}
+        {/* Sticky top navigation – always visible */}
         <NavBar />
 
-        {/* Page content – no extra padding here; each page manages its own layout */}
         <main>
           <Routes>
-            {/* Public */}
+            {/* ── Public ── */}
             <Route path="/"         element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 
-            {/* Protected: any logged-in user */}
+            {/* ── Patient only ── */}
             <Route
               path="/book"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredRole="patient">
                   <BookAppointmentPage />
                 </ProtectedRoute>
               }
             />
-
             <Route
               path="/my-appointments"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredRole="patient">
                   <MyAppointmentsPage />
                 </ProtectedRoute>
               }
             />
 
-            {/* Protected: doctors only – lazy loaded */}
+            {/* ── Doctor only – lazy loaded ── */}
             <Route
               path="/doctor"
               element={
                 <ProtectedRoute requiredRole="doctor">
-                  <Suspense fallback={<LazyFallback />}>
+                  <Suspense fallback={<LazyFallback label="Loading doctor tools…" />}>
                     <DoctorPanel />
                   </Suspense>
                 </ProtectedRoute>
               }
             />
 
-            {/* Catch-all */}
-            <Route path="*" element={<LoginPage />} />
+            {/* ── Admin only – lazy loaded ── */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute requiredRole="admin">
+                  <Suspense fallback={<LazyFallback label="Loading admin dashboard…" />}>
+                    <AdminDashboard />
+                  </Suspense>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* ── Catch-all: redirect to login ── */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
       </BrowserRouter>

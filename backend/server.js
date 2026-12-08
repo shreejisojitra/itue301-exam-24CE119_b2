@@ -9,10 +9,16 @@ const mongoose   = require('mongoose');
 const authRoutes        = require('./routes/auth');
 const doctorRoutes      = require('./routes/doctors');
 const appointmentRoutes = require('./routes/appointments');
+const adminRoutes       = require('./routes/admin');
 
 // Middleware files
 const requestLogger = require('./middleware/requestLogger');
 const { notFound, globalErrorHandler } = require('./middleware/errorHandler');
+
+// ── Task 5: Register reminder listener ONCE at server start ──────────────────
+// Importing this file is enough – it registers the 'appointment-booked'
+// listener on the shared appointmentEvents emitter as a side-effect.
+require('./listeners/reminderListener');
 
 // ── App setup ─────────────────────────────────────────────────────────────────
 const app  = express();
@@ -36,6 +42,7 @@ app.use(requestLogger);
 app.use('/api/v1/auth',         authRoutes);
 app.use('/api/v1/doctors',      doctorRoutes);
 app.use('/api/v1/appointments', appointmentRoutes);
+app.use('/api/v1/admin',        adminRoutes);
 
 // Health-check – quick way to confirm the server is running
 app.get('/api/v1/health', (req, res) => {

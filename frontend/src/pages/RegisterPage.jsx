@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
   Activity, Mail, Lock, User, Phone,
-  ArrowRight, Stethoscope, UserRound,
-  CheckCircle, Shield, AlertCircle,
+  ArrowRight, UserRound,
+  CheckCircle, AlertCircle,
+  BookOpen,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -13,72 +14,47 @@ function RegisterPage() {
   const { login, token } = useAuth();
   const navigate = useNavigate();
 
-  // Form fields
   const [name,     setName]     = useState('');
   const [email,    setEmail]    = useState('');
   const [phone,    setPhone]    = useState('');
   const [password, setPassword] = useState('');
   const [confirm,  setConfirm]  = useState('');
-  const [role,     setRole]     = useState('patient'); // 'patient' | 'doctor'
 
-  // Feedback
   const [error,   setError]   = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Already logged in → skip registration
-  if (token) {
-    navigate('/my-appointments');
-    return null;
-  }
+  if (token) return <Navigate to="/my-appointments" replace />;
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
 
-    // Client-side validation
-    if (password !== confirm) {
-      setError('Passwords do not match.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
-    if (!/^\d{10}$/.test(phone)) {
-      setError('Phone number must be exactly 10 digits.');
-      return;
-    }
+    if (password !== confirm) { setError('Passwords do not match.'); return; }
+    if (password.length < 6)  { setError('Password must be at least 6 characters.'); return; }
+    if (!/^\d{10}$/.test(phone)) { setError('Phone number must be exactly 10 digits.'); return; }
 
     setLoading(true);
     try {
-      const res = await fetch(`${API}/api/v1/auth/register`, {
+      const res  = await fetch(`${API}/api/v1/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // Backend currently only accepts 'patient'; doctor accounts require admin setup.
-        // We still send the role so the backend can support it in the future.
-        body: JSON.stringify({ name, email, password, phone, role }),
+        body: JSON.stringify({ name, email, password, phone }),
       });
-
       const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Registration failed. Please try again.');
 
-      if (!res.ok) {
-        throw new Error(data.message || 'Registration failed. Please try again.');
-      }
-
-      // Auto-login: immediately POST to /login with the same credentials
-      const loginRes = await fetch(`${API}/api/v1/auth/login`, {
+      // Auto-login immediately after registration
+      const loginRes  = await fetch(`${API}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-
       const loginData = await loginRes.json();
 
       if (loginRes.ok && loginData.token) {
         login(loginData.user, loginData.token, loginData.user.role);
-        navigate(loginData.user.role === 'doctor' ? '/doctor' : '/my-appointments');
+        navigate('/my-appointments');
       } else {
-        // Registration succeeded but auto-login failed → redirect to login
         navigate('/?registered=1');
       }
     } catch (err) {
@@ -91,7 +67,7 @@ function RegisterPage() {
   return (
     <div className="login-layout">
 
-      {/* ── Left hero panel ── */}
+      {/* ── Hero ── */}
       <div className="login-hero">
         <div className="login-hero-logo">
           <div className="login-hero-logo-icon">
@@ -99,42 +75,32 @@ function RegisterPage() {
           </div>
           <span>MediSlot</span>
         </div>
-
         <h2>Join MediSlot<br />in minutes.</h2>
         <p>
-          Create your account and start booking appointments with
-          trusted specialists — from your home or in person.
+          Create your account and start managing healthcare appointments —
+          whether you're a patient or a doctor.
         </p>
-
         <div className="login-hero-features">
           <div className="hero-feature">
-            <div className="hero-feature-icon">
-              <UserRound size={16} />
-            </div>
+            <div className="hero-feature-icon"><UserRound size={16} /></div>
             Patient &amp; Doctor accounts
           </div>
           <div className="hero-feature">
-            <div className="hero-feature-icon">
-              <CheckCircle size={16} />
-            </div>
+            <div className="hero-feature-icon"><CheckCircle size={16} /></div>
             Instant access after sign-up
           </div>
           <div className="hero-feature">
-            <div className="hero-feature-icon">
-              <Shield size={16} />
-            </div>
-            Secure, private &amp; encrypted
+            <div className="hero-feature-icon"><Stethoscope size={16} /></div>
+            Appear in doctor listing immediately
           </div>
           <div className="hero-feature">
-            <div className="hero-feature-icon">
-              <Stethoscope size={16} />
-            </div>
-            Trusted healthcare specialists
+            <div className="hero-feature-icon"><BookOpen size={16} /></div>
+            Manage your patient queue
           </div>
         </div>
       </div>
 
-      {/* ── Right form panel ── */}
+      {/* ── Form ── */}
       <div className="login-panel" style={{ overflowY: 'auto' }}>
         <div className="login-form-container">
 
@@ -143,7 +109,6 @@ function RegisterPage() {
             <p>Fill in the details below to get started.</p>
           </div>
 
-          {/* Error */}
           {error && (
             <div className="alert alert-error">
               <AlertCircle size={15} style={{ flexShrink: 0 }} />
@@ -153,51 +118,23 @@ function RegisterPage() {
 
           <form onSubmit={handleSubmit}>
 
-            {/* ── Role selector ── */}
+            {/* Role selector – patient only; doctors/admins are created by admin */}
             <div className="form-group">
-              <label className="form-label">I am registering as</label>
-              <div className="role-selector">
-                <button
-                  type="button"
-                  className={`role-btn${role === 'patient' ? ' role-btn-active' : ''}`}
-                  onClick={() => setRole('patient')}
-                >
-                  <div className="role-btn-icon">
-                    <UserRound size={20} />
-                  </div>
-                  <div>
-                    <div className="role-btn-label">Patient</div>
-                    <div className="role-btn-desc">Book &amp; manage appointments</div>
-                  </div>
-                  {role === 'patient' && (
-                    <CheckCircle size={16} className="role-btn-check" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  className={`role-btn${role === 'doctor' ? ' role-btn-active' : ''}`}
-                  onClick={() => setRole('doctor')}
-                >
-                  <div className="role-btn-icon">
-                    <Stethoscope size={20} />
-                  </div>
-                  <div>
-                    <div className="role-btn-label">Doctor</div>
-                    <div className="role-btn-desc">Manage your patient queue</div>
-                  </div>
-                  {role === 'doctor' && (
-                    <CheckCircle size={16} className="role-btn-check" />
-                  )}
-                </button>
-              </div>
-
-              {role === 'doctor' && (
-                <div className="role-doctor-note">
-                  <Shield size={13} />
-                  Doctor accounts require admin approval before the Doctor Panel is activated.
+              <label className="form-label">Account Type</label>
+              <div
+                className="role-btn role-btn-active"
+                style={{ cursor: 'default', pointerEvents: 'none' }}
+              >
+                <div className="role-btn-icon"><UserRound size={20} /></div>
+                <div>
+                  <div className="role-btn-label">Patient</div>
+                  <div className="role-btn-desc">Book &amp; manage appointments</div>
                 </div>
-              )}
+                <CheckCircle size={16} className="role-btn-check" />
+              </div>
+              <p style={{ marginTop: '0.5rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                Self-registration always creates a patient account. Doctor accounts are set up by the clinic admin.
+              </p>
             </div>
 
             {/* Full name */}
@@ -217,6 +154,9 @@ function RegisterPage() {
                 />
               </div>
             </div>
+
+            {/* Doctor-only fields */}
+            {/* Removed: registration always creates patient accounts */}
 
             {/* Email */}
             <div className="form-group">
@@ -289,21 +229,16 @@ function RegisterPage() {
                   autoComplete="new-password"
                 />
               </div>
-              {/* Live match indicator */}
               {confirm.length > 0 && (
                 <div style={{
-                  marginTop: '0.35rem',
-                  fontSize: '0.78rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
+                  marginTop: '0.35rem', fontSize: '0.78rem',
+                  display: 'flex', alignItems: 'center', gap: '0.3rem',
                   color: password === confirm ? 'var(--success)' : 'var(--error)',
                   fontWeight: 500,
                 }}>
                   {password === confirm
                     ? <><CheckCircle size={12} /> Passwords match</>
-                    : <><AlertCircle size={12} /> Passwords do not match</>
-                  }
+                    : <><AlertCircle size={12} /> Passwords do not match</>}
                 </div>
               )}
             </div>
@@ -321,17 +256,15 @@ function RegisterPage() {
                 </>
               ) : (
                 <>
-                  Create Account
+                  Create Patient Account
                   <ArrowRight size={16} />
                 </>
               )}
             </button>
           </form>
 
-          {/* Sign-in link */}
           <div className="register-signin-link">
-            Already have an account?{' '}
-            <Link to="/">Sign in</Link>
+            Already have an account? <Link to="/">Sign in</Link>
           </div>
 
         </div>

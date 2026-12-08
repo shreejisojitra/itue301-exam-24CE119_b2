@@ -23,9 +23,13 @@ function authGuard(req, res, next) {
     // jwt.verify throws an error if the token is invalid or expired
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Attach the decoded payload to the request object
-    // All route handlers can now read req.user.id and req.user.role
-    req.user = { id: decoded.id, role: decoded.role };
+    // Attach the decoded payload to the request object.
+    // doctorProfileId is embedded in the JWT at login time (null for non-doctors).
+    req.user = {
+      id:             decoded.id,
+      role:           decoded.role,
+      doctorProfileId: decoded.doctorProfileId || null,
+    };
 
     next(); // token is valid – proceed to the route handler
   } catch (err) {

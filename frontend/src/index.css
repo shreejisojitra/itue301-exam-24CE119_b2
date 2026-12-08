@@ -1077,6 +1077,11 @@ main {
   color: var(--teal-dark);
 }
 
+.demo-role-admin {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
 .demo-credential-text {
   font-size: 0.78rem;
   color: var(--text-muted);
@@ -1701,5 +1706,447 @@ main {
 @media (max-width: 380px) {
   .role-selector {
     grid-template-columns: 1fr;
+  }
+}
+
+/* =============================================
+   ADMIN DASHBOARD
+   ============================================= */
+
+/* ── Tab bar ── */
+.admin-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1.75rem;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.4rem;
+  box-shadow: var(--shadow-xs);
+  flex-wrap: wrap;
+}
+
+.admin-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1.1rem;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+  white-space: nowrap;
+}
+
+.admin-tab-btn:hover {
+  background: var(--surface-alt);
+  color: var(--text-primary);
+}
+
+.admin-tab-btn.active {
+  background: var(--navy);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── Section header row (title + action button) ── */
+.admin-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-section-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ── Card wrapper for tables ── */
+.admin-section-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  margin-top: 0.25rem;
+}
+
+/* ── Admin table ── */
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.admin-table thead tr {
+  background: var(--surface);
+  border-bottom: 2px solid var(--border);
+}
+
+.admin-table th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.admin-table tbody tr {
+  border-bottom: 1px solid var(--border);
+  transition: background var(--transition);
+}
+
+.admin-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.admin-table tbody tr:hover {
+  background: var(--surface);
+}
+
+.admin-table td {
+  padding: 0.85rem 1rem;
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+
+.admin-table-loading {
+  padding: 2rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* ── Action buttons inside table ── */
+.admin-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.btn-action-edit,
+.btn-action-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--white);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.btn-action-edit {
+  color: var(--navy);
+}
+
+.btn-action-edit:hover {
+  background: #e8f0fe;
+  border-color: var(--navy);
+}
+
+.btn-action-delete {
+  color: var(--error);
+}
+
+.btn-action-delete:hover {
+  background: var(--error-bg);
+  border-color: var(--error);
+}
+
+.btn-action-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Availability toggle inside table cell ── */
+.avail-toggle-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-full);
+  border: 1px solid;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  background: transparent;
+}
+
+.avail-cell-on {
+  color: var(--success);
+  border-color: var(--success-border);
+  background: var(--success-bg);
+}
+
+.avail-cell-on:hover {
+  background: #bbf7d0;
+}
+
+.avail-cell-off {
+  color: var(--text-muted);
+  border-color: var(--border);
+  background: var(--surface-alt);
+}
+
+.avail-cell-off:hover {
+  background: var(--border);
+}
+
+/* ── Modal overlay + box ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 500;
+  padding: 1rem;
+  animation: fadeIn 150ms ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.modal-box {
+  background: var(--white);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: slideUp 180ms ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.modal-close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: var(--surface-alt);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.modal-close-btn:hover {
+  background: var(--border);
+  color: var(--text-primary);
+}
+
+.modal-body {
+  padding: 1.5rem;
+}
+
+/* ── Stat card row: allow 6 on overview ── */
+.doctor-stats-row.stats-6 {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+/* =============================================
+   DOCTOR PANEL EXTRAS
+   ============================================= */
+
+/* ── Doctor panel page header with availability control ── */
+.doctor-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 1.75rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.doctor-panel-header h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.4px;
+  margin-bottom: 0.25rem;
+}
+
+.doctor-panel-header p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.availability-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.availability-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--radius-full);
+  border: 2px solid;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.avail-on {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success-border);
+}
+
+.avail-on:hover {
+  background: #bbf7d0;
+}
+
+.avail-off {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  border-color: var(--border-mid);
+}
+
+.avail-off:hover {
+  background: var(--border);
+}
+
+.availability-toggle-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Date filter tabs ── */
+.date-filter-tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.date-filter-tab {
+  padding: 0.4rem 0.9rem;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.date-filter-tab:hover {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+
+.date-filter-tab.active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* =============================================
+   NAVBAR EXTRAS – role pill
+   ============================================= */
+
+.nav-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-full);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.role-badge-patient {
+  background: rgba(37,99,235,0.18);
+  color: #93c5fd;
+}
+
+.role-badge-doctor {
+  background: rgba(13,148,136,0.25);
+  color: var(--teal-light);
+}
+
+.role-badge-admin {
+  background: rgba(234,88,12,0.25);
+  color: #fdba74;
+}
+
+/* =============================================
+   RESPONSIVE – admin table horizontal scroll
+   ============================================= */
+
+@media (max-width: 900px) {
+  .admin-section-card {
+    overflow-x: auto;
+  }
+  .admin-table {
+    min-width: 640px;
+  }
+  .admin-tabs {
+    gap: 0.2rem;
+  }
+  .admin-tab-btn {
+    padding: 0.5rem 0.8rem;
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .doctor-panel-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .date-filter-tabs {
+    flex-wrap: wrap;
+  }
+  .admin-tabs {
+    padding: 0.3rem;
   }
 }

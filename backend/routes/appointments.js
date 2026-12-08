@@ -5,6 +5,7 @@ const Doctor              = require('../models/Doctor');
 const authGuard           = require('../middleware/authGuard');
 const authorize           = require('../middleware/authorize');
 const validateAppointment = require('../middleware/validateAppointment');
+const appointmentEvents   = require('../events/appointmentEvents');
 
 const router = express.Router();
 
@@ -89,6 +90,20 @@ router.post(
         status: 'booked',
       });
 
+      // ── Task 5: emit event for async background work ──────────────────
+      // We emit AFTER the document is saved but BEFORE sending the response.
+      // The listener (reminderListener.js) handles this asynchronously –
+      // it does NOT block the response below.
+      // Evidence: the requestLogger line for this POST appears in the console
+      // BEFORE [REMINDER] done (which arrives 2 seconds later).
+      appointmentEvents.emit('appointment-booked', {
+        appointmentNo,
+        doctorName: doctor.name,
+        date:       appointmentDate.toISOString().split('T')[0],
+        timeSlot,
+      });
+
+      // Send 201 immediately – the reminder runs in the background
       res.status(201).json({
         success: true,
         message: 'Appointment booked successfully.',
@@ -114,6 +129,47 @@ router.get(
       const appointments = await Appointment.find({ patientId: req.user.id })
         .populate('doctorId', 'name specialization') // only return these two fields
         .sort({ date: -1 });                         // newest first
+
+      res.status(200).json({ success: true, appointments });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/v1/appointments/doctor
+// Doctor only – returns all appointments assigned to the logged-in doctor.
+// Uses req.user.doctorProfileId (embedded in JWT) to look up the Doctor doc,
+// or falls back to finding the Doctor record by userId.
+// Sorted by date ascending so the queue is in chronological order.
+// ─────────────────────────────────────────────────────────────────────────────
+router.get(
+  '/doctor',
+  authGuard,
+  authorize('doctor'),
+  async (req, res, next) => {
+    try {
+      // Resolve the Doctor document _id for this logged-in user
+      let doctorDocId = req.user.doctorProfileId || null;
+
+      if (!doctorDocId) {
+        // Fallback: look up by userId (covers seeded demo doctor account)
+        const Doctor = require('../models/Doctor');
+        const doc = await Doctor.findOne({ userId: req.user.id }).select('_id');
+        if (doc) doctorDocId = doc._id;
+      }
+
+      if (!doctorDocId) {
+        return res.status(404).json({
+          success: false,
+          message: 'No doctor profile found for this account.',
+        });
+      }
+
+      const appointments = await Appointment.find({ doctorId: doctorDocId })
+        .populate('patientId', 'name phone email')
+        .sort({ date: 1, timeSlot: 1 }); // chronological queue order
 
       res.status(200).json({ success: true, appointments });
     } catch (err) {

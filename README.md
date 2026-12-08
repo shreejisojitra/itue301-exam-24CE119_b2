@@ -120,33 +120,77 @@ The API uses distinct resource-based URIs (`/api/v1/appointments`, `/api/v1/doct
 
 ## Task 5 – Cache Response-Time Evidence
 
-_To be filled after Task 5 is implemented and tested in Postman._
+Endpoint: `GET /api/v1/doctors`
+Cache: `node-cache`, TTL = 60 s, key = `doctors:all`
+Cache was invalidated before each MISS by calling `PATCH /api/v1/doctors/:id` (which calls `cache.del('doctors:all')`).
+Response times measured with a PowerShell `Stopwatch` on localhost; `X-Cache` header confirmed in every response.
 
-| Request | Response Time |
-|---------|--------------|
-| MISS 1  | — ms         |
-| MISS 2  | — ms         |
-| MISS 3  | — ms         |
-| **MISS avg** | — ms    |
-| HIT 1   | — ms         |
-| HIT 2   | — ms         |
-| HIT 3   | — ms         |
-| **HIT avg**  | — ms    |
+| Request | X-Cache | Response Time |
+|---------|---------|--------------|
+| MISS 1  | MISS    | 37 ms        |
+| MISS 2  | MISS    | 23 ms        |
+| MISS 3  | MISS    | 20 ms        |
+| **MISS avg** |    | **27 ms**    |
+| HIT 1   | HIT     | 12 ms        |
+| HIT 2   | HIT     |  8 ms        |
+| HIT 3   | HIT     |  9 ms        |
+| **HIT avg**  |    | **10 ms**    |
 
-**Interpretation:** _(to be written after measurements)_
+**Interpretation:** Cache HITs are ~2.7× faster than MISSes (10 ms vs 27 ms) because they skip the MongoDB network round-trip entirely and return the in-process JavaScript object directly. The difference becomes more significant under load or with a remote database.
+
+---
+
+## Task 5 – EventEmitter Async Evidence
+
+After `POST /api/v1/appointments` saves a document it emits `appointment-booked`.
+`reminderListener.js` handles the event asynchronously (2-second simulated SMS delay).
+
+Console log extracted from a live server run:
+
+```
+[REMINDER] start  2026-12-08T09:03:51.935Z | Appt: MS1796720631934424 | Dr. Priya Sharma | 2026-12-31 @ 09:00
+[POST] / 201 5ms                           ← API sends 201 response (5 ms after request)
+                                           ← 2 seconds pass in the background
+[REMINDER] done   2026-12-08T09:03:53.943Z | SMS sent for appointment MS1796720631934424
+```
+
+**Key observation:** The `requestLogger` line `[POST] / 201 5ms` appears **before**
+`[REMINDER] done`, proving the API never waited for the reminder before responding.
 
 ---
 
 ## Task 5 – Scaling Analysis
 
-**Problem:** MediSlot runs the backend as **3 instances** behind a load balancer.
+**Problem:** MediSlot will run the backend as **3 instances** behind a load balancer.
+Here is what breaks and what to do about it.
 
-| Component | Problem at scale | Fix |
-|-----------|-----------------|-----|
-| `node-cache` (in-process) | Each instance has its own cache. A doctor toggling availability invalidates only one instance's cache; the other two still serve stale data. | Replace with a shared external cache such as **Redis**. All instances read and invalidate the same store. |
-| In-process `EventEmitter` | The reminder listener lives only in the instance that handled the booking. If that instance restarts, queued events are lost. | Replace with a persistent message queue such as **Redis Pub/Sub** or **BullMQ** so any instance can consume and process events. |
-| Slot-clash check (`Appointment.findOne`) | Two patients booking the same slot on different instances at the same millisecond both pass the check before either write completes, creating a double booking. | Use a **MongoDB unique compound index** on `{ doctorId, date, timeSlot }` together with the `$ne: 'cancelled'` filter, or a distributed lock (Redis `SET NX`), so only one write succeeds and the other gets a duplicate-key error (409). |
+**node-cache (in-process memory)**
+Each instance holds its own private cache. When a doctor toggles availability on
+Instance A, only Instance A invalidates its cache key. Instances B and C continue
+serving stale doctor data until their 60-second TTL expires. Fix: replace
+`node-cache` with a shared **Redis** cache. All instances read from and write to the
+same store, so a single `cache.del('doctors:all')` on any instance clears it for
+everyone.
 
-**Stateless design principle:** Stateless services store no user/session data
-in-process. Moving the cache to Redis and events to a message queue makes each
-instance fully stateless and horizontally scalable behind a load balancer.
+**In-process EventEmitter**
+The `appointment-booked` event and its listener exist only inside the Node.js
+process that handled the POST request. If that process restarts mid-reminder the
+event is lost silently. Under load, two different instances cannot share events at
+all. Fix: replace the EventEmitter with a persistent distributed message queue
+such as **BullMQ** (backed by Redis) or **RabbitMQ**. Any instance can publish
+a job and any worker instance can consume it; jobs survive restarts.
+
+**Slot-clash check race condition**
+Two patients booking the same slot on two different instances at the same
+millisecond both execute `Appointment.findOne(...)` and find no clash, then both
+write successfully — creating a double booking. The application-level check is not
+atomic. Fix: rely on the **MongoDB unique compound index** `{ doctorId, date,
+timeSlot }` as the final safety net. If two writes race, MongoDB allows exactly one
+to succeed; the other gets a duplicate-key error (code 11000) which the error
+handler maps to 409. This is the correct stateless solution — the database
+enforces the constraint regardless of how many app instances exist.
+
+**Stateless design principle:** A stateless service stores no request-specific
+data in process memory. Moving the cache to Redis and events to a message queue
+removes all shared in-process state, so the load balancer can route any request
+to any instance safely and instances can be scaled up or replaced without data loss.

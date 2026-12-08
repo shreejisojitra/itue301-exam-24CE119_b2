@@ -1,9 +1,17 @@
 const mongoose = require('mongoose');
 
 // Doctor schema – stores clinic doctors with their fee and availability.
-// Doctors are created directly in MongoDB (not via the register endpoint).
+// userId links this Doctor profile to its User account (for auth).
 const doctorSchema = new mongoose.Schema(
   {
+    // Link to the User account that owns this doctor profile.
+    // Populated when a doctor registers via /api/v1/auth/register.
+    // Null for doctors seeded directly (legacy).
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
     name: {
       type: String,
       required: [true, 'Doctor name is required'],
@@ -22,7 +30,7 @@ const doctorSchema = new mongoose.Schema(
     },
     isAvailable: {
       type: Boolean,
-      default: true, // doctors are available by default
+      default: true,
     },
   },
   { timestamps: true }

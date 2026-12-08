@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import {
   Activity, Mail, Lock, ArrowRight,
   Calendar, Shield, Clock, CheckCircle,
@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 const API = import.meta.env.VITE_API_URL;
 
 function LoginPage() {
-  const { login, token } = useAuth();
+  const { login, token, role } = useAuth();
   const navigate  = useNavigate();
   const location  = useLocation();
 
@@ -23,8 +23,9 @@ function LoginPage() {
 
   // Already logged-in – redirect immediately
   if (token) {
-    navigate('/my-appointments');
-    return null;
+    if (role === 'admin')       return <Navigate to="/admin"            replace />;
+    if (role === 'doctor')      return <Navigate to="/doctor"           replace />;
+    return                             <Navigate to="/my-appointments"  replace />;
   }
 
   async function handleSubmit(e) {
@@ -33,26 +34,24 @@ function LoginPage() {
     setLoading(true);
 
     try {
-      // -----------------------------------------------------------------
-      // TEMPORARY: simulate backend login with hardcoded demo accounts.
-      // Replace this block with a real fetch() call in Task 2/3.
-      // -----------------------------------------------------------------
-      const demoAccounts = [
-        { email: 'patient@demo.com', password: 'pass123', role: 'patient', name: 'Demo Patient', _id: 'p1' },
-        { email: 'doctor@demo.com',  password: 'pass123', role: 'doctor',  name: 'Dr. Demo',    _id: 'd1' },
-      ];
+      const res = await fetch(`${API}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
 
-      const found = demoAccounts.find(
-        (a) => a.email === email && a.password === password
-      );
+      const data = await res.json();
 
-      if (!found) throw new Error('Invalid email or password. Please try again.');
+      if (!res.ok) {
+        throw new Error(data.message || 'Invalid email or password. Please try again.');
+      }
 
-      const fakeToken = `demo-token-${found.role}-${Date.now()}`;
-      login({ name: found.name, _id: found._id }, fakeToken, found.role);
+      login(data.user, data.token, data.user.role);
 
-      navigate(found.role === 'doctor' ? '/doctor' : '/my-appointments');
-      // -----------------------------------------------------------------
+      // Redirect each role to their own dashboard
+      if (data.user.role === 'admin')       navigate('/admin');
+      else if (data.user.role === 'doctor') navigate('/doctor');
+      else                                  navigate('/my-appointments');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -183,16 +182,16 @@ function LoginPage() {
           <div className="demo-credentials">
             <h4>Demo Credentials</h4>
             <div className="demo-credential-item">
-              <span className="demo-credential-role demo-role-patient">
-                Patient
-              </span>
+              <span className="demo-credential-role demo-role-patient">Patient</span>
               <span className="demo-credential-text">patient@demo.com / pass123</span>
             </div>
             <div className="demo-credential-item">
-              <span className="demo-credential-role demo-role-doctor">
-                Doctor
-              </span>
+              <span className="demo-credential-role demo-role-doctor">Doctor</span>
               <span className="demo-credential-text">doctor@demo.com / pass123</span>
+            </div>
+            <div className="demo-credential-item">
+              <span className="demo-credential-role demo-role-admin">Admin</span>
+              <span className="demo-credential-text">admin@demo.com / pass123</span>
             </div>
           </div>
 

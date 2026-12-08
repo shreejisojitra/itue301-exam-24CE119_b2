@@ -36,7 +36,10 @@ const STATUS_FLOW = ['booked', 'checked-in', 'in-consultation', 'completed'];
 function formatDate(dateStr) {
   if (!dateStr) return '—';
   const d = new Date(dateStr);
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const year = d.getUTCFullYear();
+  return `${day}/${month}/${year}`;
 }
 
 function AppointmentCard({ appointmentNo, doctorName, date, timeSlot, visitType, status, fee, onCancel }) {
@@ -51,16 +54,11 @@ function AppointmentCard({ appointmentNo, doctorName, date, timeSlot, visitType,
       <div className="appt-card-header">
         <span className="appt-card-id">#{appointmentNo}</span>
         <div className="appt-card-badges">
-          {/* Visit type tag */}
-          {visitType === 'video' ? (
+          {/* VIDEO tag – shown ONLY when visitType is 'video' */}
+          {visitType === 'video' && (
             <span className="visit-tag visit-tag-video">
               <Video size={10} />
-              Video
-            </span>
-          ) : (
-            <span className="visit-tag visit-tag-inperson">
-              <User size={10} />
-              In-Person
+              VIDEO
             </span>
           )}
           {/* Status badge */}
@@ -91,6 +89,13 @@ function AppointmentCard({ appointmentNo, doctorName, date, timeSlot, visitType,
           <Clock size={14} className="detail-icon" />
           <span className="appt-detail-label">Time</span>
           <span className="appt-detail-value">{timeSlot}</span>
+        </div>
+
+        {/* Visit Type */}
+        <div className="appt-detail-row">
+          {visitType === 'video' ? <Video size={14} className="detail-icon" /> : <User size={14} className="detail-icon" />}
+          <span className="appt-detail-label">Visit Type</span>
+          <span className="appt-detail-value">{visitType}</span>
         </div>
 
         {/* Fee */}
